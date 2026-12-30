@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Virtual Computer Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* meja teknisi: rak komponen di kiri, meja kerja di tengah, stasiun di atas */
+:root{color-scheme:dark;--bg:#0a1228;--panel:#111c3a;--panel2:#182650;--line:#2a3c70;--fg:#e8eefc;--mute:#9fb0d8;--cyan:#38d6f0;--ok:#43e08a;--bad:#ff6b7a;--warn:#ffc44d;
+--head:"Chakra Petch",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 40px}
+.app{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:1.5rem;letter-spacing:.04em;text-transform:uppercase}
+h2{font-size:1.15rem}h3{font-size:1rem}
+p{margin:0}.mute{color:var(--mute);font-size:.88rem}
+header{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 .9rem var(--body);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}
+button:hover:not(:disabled){border-color:var(--cyan);transform:translateY(-2px)}
+button:focus-visible,[data-slot]:focus-visible,input:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--cyan);border-color:var(--cyan);color:#04101f}
+.good{border-color:var(--ok)!important;background:#12402f!important}
+.wrong{border-color:var(--bad)!important;background:#4a1c2e!important}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+nav button{padding:8px 4px;font-family:var(--head);font-size:.85rem;line-height:1.2}
+nav button[aria-current=page]{border-color:var(--cyan);box-shadow:inset 0 -3px var(--cyan)}
+nav small{display:block;font:500 .7rem var(--mono);color:var(--mute)}
+.bar{height:10px;background:var(--panel2);border-radius:9px;overflow:hidden;flex:1;min-width:120px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--ok));transition:width .5s}
+.mono{font-family:var(--mono)}
+.bench{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:12px;align-items:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.tray{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.part{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font-size:.75rem;line-height:1.2;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none}
+.part svg{width:100%;height:46px;pointer-events:none}
+.part[aria-pressed=true]{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}
+.part.done{border-color:var(--ok)}
+.part span.st{font:500 .66rem var(--mono);color:var(--mute)}
+.part.done span.st{color:var(--ok)}
+.stage svg.pc{width:100%;height:auto;display:block;max-height:74vh;margin:0 auto}
+[data-slot]{cursor:pointer}
+[data-slot]:hover>.hit{stroke:var(--cyan);stroke-width:3}
+[data-slot].flash-bad>.hit{stroke:var(--bad);stroke-width:6;fill:#ff6b7a44}
+[data-slot].flash-ok>.hit{stroke:var(--ok);stroke-width:6;fill:#43e08a33}
+.drop{animation:drop .45s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-34px)}to{opacity:1;transform:none}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin .5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.msg{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:.9rem}
+.msg.ok{border-color:var(--ok)}.msg.no{border-color:var(--bad)}.msg.warn{border-color:var(--warn)}
+.focus svg{width:100%;height:150px;background:radial-gradient(circle,#22386f,transparent 70%);border-radius:8px}
+.opts{display:grid;gap:6px}.opts button{text-align:left}
+.win{border:2px solid var(--ok);background:#0f3327;border-radius:10px;padding:14px;text-align:center;animation:drop .5s}
+.win h2{color:var(--ok)}
+.ghost{position:fixed;z-index:30;width:90px;pointer-events:none;transform:translate(-50%,-70%);filter:drop-shadow(0 8px 10px #000a)}
+.ghost svg{width:100%;height:70px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;position:relative}
+.node{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:6px;min-width:0;transition:border-color .2s,box-shadow .2s}
+.node.on{border-color:var(--cyan);box-shadow:0 0 24px #38d6f088}
+.node svg{width:100%;height:90px}
+.node .tag{font:700 .8rem var(--head);color:var(--cyan);letter-spacing:.1em}
+.screen{background:#030814;border-radius:6px;min-height:58px;padding:6px;font:500 .8rem var(--mono);color:var(--ok);overflow-wrap:anywhere}
+.packet{position:fixed;z-index:25;background:var(--warn);color:#201300;font:500 .8rem var(--mono);padding:4px 9px;border-radius:20px;box-shadow:0 0 16px var(--warn);transform:translate(-50%,-50%);pointer-events:none;max-width:70vw;overflow:hidden;white-space:nowrap}
+input{font:500 1rem var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+.scroll{overflow-x:auto}
+.score{font:700 3.4rem var(--head);color:var(--cyan);line-height:1}
+@media(max-width:960px){
+ .bench{grid-template-columns:minmax(0,1fr)}
+ .tray{display:flex;overflow-x:auto;padding:4px 2px 8px}
+ .part{flex:0 0 88px;touch-action:pan-x}
+ .flow{grid-template-columns:1fr 1fr}
+}
+@media(max-width:560px){nav{grid-template-columns:repeat(3,1fr)}h1{font-size:1.2rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="app">
+<header>
+ <div><h1>Virtual Computer Lab</h1><p class="mute">Laboratorium Virtual Sistem Komputer, Informatika Kelas X</p></div>
+ <div class="row"><button id="snd"></button><button id="resetAll">Reset semua</button></div>
+</header>
+<div id="confirm" class="msg warn row" hidden><span>Hapus semua progres dan nilai untuk siswa baru?</span><button id="yes">Ya, hapus</button><button id="no">Batal</button></div>
+<nav id="nav"></nav>
+<div class="row"><span class="mute">Progres praktikum</span><div class="bar"><i id="pbar"></i></div><b class="mono" id="ptxt"></b></div>
+<main id="main"></main>
+<footer class="mute" style="text-align:center;border-top:1px solid var(--line);padding-top:12px">Created by Miss Elisa Altasani</footer>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const P={
+ cpu:{n:"Processor (CPU)",c:"Pemroses",loc:["socket"],f:"Otak komputer. Menjalankan instruksi program dan melakukan perhitungan."},
+ ram:{n:"RAM",c:"Memori sementara",loc:["ram"],f:"Menyimpan data program yang sedang dibuka. Isinya hilang saat komputer mati."},
+ ssd:{n:"SSD",c:"Penyimpanan permanen",loc:["m2"],f:"Menyimpan sistem operasi dan file. Data tetap ada walau komputer mati. Jenis pada lab ini: M.2."},
+ mobo:{n:"Motherboard",c:"Papan penghubung",loc:["board","socket","ram","m2","pcie","atx","cpu8"],f:"Papan sirkuit utama yang menghubungkan semua komponen agar dapat bertukar data."},
+ psu:{n:"Power Supply",c:"Catu daya",loc:["psu"],f:"Mengubah listrik AC dari stopkontak menjadi listrik DC untuk komponen."},
+ vga:{n:"VGA Card",c:"Pengolah grafis",loc:["pcie"],f:"Mengolah gambar dan video lalu mengirimkannya ke monitor."},
+ hs:{n:"Heatsink",c:"Pendingin",loc:["socket"],f:"Balok bersirip logam di atas processor yang menyerap dan menyebarkan panas."},
+ fan:{n:"Fan",c:"Pendingin",loc:["socket"],f:"Kipas yang meniup udara ke heatsink agar panas cepat terbuang. Di sini: kipas CPU."},
+ atx:{n:"Kabel 24-pin"},cpu8:{n:"Kabel CPU 8-pin"}
+};
+const IDS=["cpu","ram","ssd","mobo","psu","vga","hs","fan"];
+const CATS=["Pemroses","Memori sementara","Penyimpanan permanen","Papan penghubung","Catu daya","Pengolah grafis","Pendingin"];
+const ASM={cpu:"socket",hs:"socket",fan:"socket",ram:"ram",ssd:"m2",vga:"pcie",psu:"psu",atx:"atx",cpu8:"cpu8"};
+const NEED={hs:["cpu"],fan:["hs"],atx:["psu"],cpu8:["psu","cpu"]};
+const SLOTNAME={socket:"socket processor",ram:"slot RAM",m2:"slot M.2",pcie:"slot PCIe",psu:"ruang power supply",atx:"konektor 24-pin",cpu8:"konektor daya CPU",board:"permukaan motherboard"};
+
+/* ---------- gambar komponen (koordinat casing) ---------- */
+const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("");
+const ART={
+ cpu:['165 105 120 120',`<rect x="170" y="110" width="110" height="110" rx="6" fill="#2f7d5b"/><rect x="188" y="128" width="74" height="74" rx="6" fill="#c9d2de"/><text x="225" y="172" text-anchor="middle" font-size="22" font-weight="700" fill="#2b3550">CPU</text><path d="M176 214l14 0-14-14z" fill="#ffc44d"/>`],
+ hs:['155 95 140 140',`<rect x="160" y="100" width="130" height="130" rx="8" fill="#7d8aa3"/>`+rep(10,i=>`<rect x="${167+i*12}" y="104" width="7" height="122" fill="#d5dceb"/>`)],
+ fan:['165 105 120 120',`<circle cx="225" cy="165" r="56" fill="#17213d" stroke="#38d6f0" stroke-width="5"/><g class="blades"><circle cx="225" cy="165" r="48" fill="none"/>`+rep(6,i=>`<path d="M225 165q30-14 26-42q-28 4-26 42" fill="#8fa4d6" transform="rotate(${i*60} 225 165)"/>`)+`</g><circle cx="225" cy="165" r="13" fill="#38d6f0"/>`],
+ ram:['325 70 110 210',rep(2,i=>{const x=342+i*48;return`<g><rect x="${x}" y="80" width="28" height="190" rx="3" fill="#1f8a63"/>`+rep(5,j=>`<rect x="${x+5}" y="${96+j*33}" width="18" height="24" fill="#10172c"/>`)+`<rect x="${x}" y="80" width="5" height="190" fill="#ffc44d"/></g>`})],
+ ssd:['145 268 200 58',`<rect x="152" y="280" width="186" height="34" rx="3" fill="#24479c"/><rect x="152" y="286" width="9" height="22" fill="#ffc44d"/><rect x="172" y="284" width="44" height="26" fill="#10172c"/><rect x="224" y="284" width="44" height="26" fill="#10172c"/><text x="304" y="303" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">SSD</text>`],
+ vga:['55 345 340 90',`<rect x="62" y="356" width="326" height="66" rx="8" fill="#303a58" stroke="#8fa4d6" stroke-width="2"/>`+[130,300].map(x=>`<circle cx="${x}" cy="389" r="27" fill="#0d142b" stroke="#38d6f0" stroke-width="3"/><circle cx="${x}" cy="389" r="8" fill="#8fa4d6"/>`).join("")+`<text x="215" y="395" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">VGA</text><rect x="90" y="422" width="180" height="7" fill="#ffc44d"/>`],
+ psu:['35 500 250 125',`<rect x="44" y="509" width="232" height="107" rx="6" fill="#4a546f" stroke="#aab7d8" stroke-width="2"/><circle cx="105" cy="562" r="40" fill="#111a33"/>`+[12,22,32].map(r=>`<circle cx="105" cy="562" r="${r}" fill="none" stroke="#8fa4d6" stroke-width="2"/>`).join("")+`<text x="212" y="558" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">PSU</text><text x="212" y="580" text-anchor="middle" font-size="13" fill="#cbd5f0">500 W</text>`],
+ mobo:['30 30 460 470',`<rect x="40" y="40" width="440" height="450" rx="8" fill="#14503f" stroke="#43e08a" stroke-width="4"/><rect x="150" y="90" width="150" height="150" fill="#0c2e26"/><rect x="340" y="80" width="28" height="190" fill="#0c2e26"/><rect x="388" y="80" width="28" height="190" fill="#0c2e26"/><rect x="60" y="380" width="330" height="18" fill="#0c2e26"/><rect x="380" y="330" width="70" height="70" fill="#8d99b5"/>`],
+ atx:['0 0 80 60',`<path d="M5 50C25 50 20 18 45 18" fill="none" stroke="#ffc44d" stroke-width="9"/><rect x="42" y="5" width="30" height="28" rx="3" fill="#dfe6f7"/>`+rep(8,i=>`<rect x="${47+(i%2)*12}" y="${9+Math.floor(i/2)*6}" width="7" height="3" fill="#10172c"/>`)],
+ cpu8:['0 0 80 60',`<path d="M5 50C25 50 20 22 40 22" fill="none" stroke="#ff8b4d" stroke-width="9"/><rect x="38" y="12" width="36" height="20" rx="3" fill="#dfe6f7"/>`+rep(8,i=>`<rect x="${42+(i%4)*8}" y="${16+Math.floor(i/4)*8}" width="4" height="4" fill="#10172c"/>`)]
+};
+const icon=id=>`<svg viewBox="${ART[id][0]}" aria-hidden="true">${ART[id][1]}</svg>`;
+
+/* ---------- gambar casing ---------- */
+function caseSVG(o){
+ const has=o.has||{},L=o.labels;
+ const slot=(id,x,y,w,h,label,inner="")=>`<g data-slot="${id}" tabindex="0" role="button" aria-label="${o.hideNames?"titik lokasi":SLOTNAME[id]}"><rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#ffffff08" stroke="#5a739f" stroke-width="1.5" stroke-dasharray="6 5"/>${inner}${L?`<text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" font-size="14" font-weight="700" fill="#ffc44d">${label}</text>`:""}</g>`;
+ const part=(id,extra="")=>has[id]?`<g class="${o.fresh===id?"drop":""}${o.power&&id==="fan"?" on":""}" ${extra} style="pointer-events:none">${o.power&&id==="fan"?ART.fan[1].replace('class="blades"','class="spin"'):ART[id][1]}</g>`:"";
+ const pins=(x,y,c,r)=>rep(c*r,i=>`<rect x="${x+(i%c)*11}" y="${y+Math.floor(i/c)*11}" width="7" height="7" fill="#05080f"/>`);
+ return `<svg class="pc" viewBox="0 0 600 640" role="group" aria-label="Unit komputer dengan panel samping terbuka">
+ <rect x="6" y="6" width="588" height="628" rx="16" fill="#0d1630" stroke="#46598c" stroke-width="4"/>
+ <g data-slot="board" tabindex="0" role="button" aria-label="${o.hideNames?"titik lokasi":SLOTNAME.board}"><rect class="hit" x="40" y="40" width="440" height="450" rx="10" fill="#12443a" stroke="#2f8a6d" stroke-width="2"/></g>
+ <g stroke="#2f8a6d" stroke-width="2" fill="none" opacity=".6" style="pointer-events:none"><path d="M70 130v180l40 40h220M300 250l50 50h90M90 440h150l30 30h160"/></g>
+ <rect x="48" y="112" width="34" height="140" fill="#8d99b5"/><rect x="380" y="330" width="66" height="66" rx="4" fill="#8d99b5"/><circle cx="330" cy="455" r="20" fill="#c9d2de"/>
+ ${slot("socket",150,90,150,150,"CPU",`<rect x="170" y="110" width="110" height="110" fill="#c9d2de22" stroke="#c9d2de" stroke-width="3"/>${pins(192,132,7,7)}`)}
+ ${slot("ram",330,70,100,210,"RAM",[350,398].map(x=>`<rect x="${x}" y="84" width="12" height="182" fill="#05080f"/><rect x="${x-2}" y="72" width="16" height="12" fill="#e8eefc"/><rect x="${x-2}" y="266" width="16" height="12" fill="#e8eefc"/>`).join(""))}
+ ${slot("m2",145,268,200,58,"M.2 / SSD",`<rect x="150" y="286" width="14" height="22" fill="#05080f"/><circle cx="336" cy="297" r="6" fill="#c9d2de"/>`)}
+ ${slot("pcie",55,348,335,84,"PCIe x16",`<rect x="72" y="420" width="250" height="10" fill="#05080f"/>`)}
+ ${slot("atx",434,120,44,150,"24P",pins(445,130,2,12))}
+ ${slot("cpu8",52,50,82,42,"CPU PWR",pins(70,61,4,2))}
+ ${slot("psu",40,505,240,115,"PSU")}
+ ${["cpu","hs","fan","ssd","vga","psu"].map(i=>part(i)).join("")}
+ ${part("ram",o.loose?'transform="rotate(7 390 266)"':"")}
+ ${has.atx?`<path class="drop" d="M270 535H520V195H470" fill="none" stroke="#ffc44d" stroke-width="10" style="pointer-events:none"/><rect x="438" y="140" width="36" height="110" rx="4" fill="#dfe6f7" style="pointer-events:none"/>`:""}
+ ${has.cpu8?`<path class="drop" d="M50 530H24V70H62" fill="none" stroke="#ff8b4d" stroke-width="8" style="pointer-events:none"/><rect x="62" y="56" width="56" height="28" rx="4" fill="#dfe6f7" style="pointer-events:none"/>`:""}
+ <g style="pointer-events:none"><rect x="520" y="548" width="54" height="62" rx="8" fill="#e8eefc"/><circle cx="537" cy="579" r="5" fill="#10172c"/><circle cx="557" cy="579" r="5" fill="#10172c"/>
+ ${has.psu?(o.unplugged?`<path d="M276 590C360 590 350 625 430 618" fill="none" stroke="#05080f" stroke-width="10"/><rect x="428" y="606" width="34" height="22" rx="4" fill="#ff6b7a"/>`:`<path d="M276 590C400 590 420 640 500 579H530" fill="none" stroke="#05080f" stroke-width="10"/>`):""}
+ <circle cx="560" cy="40" r="11" fill="${o.power?"#43e08a":"#2b3550"}"/></g></svg>`;
+}
+
+/* ---------- state ---------- */
+const fresh=()=>({view:"id",sound:true,name:"",
+ id:{done:{},sel:null,cat:{},err:0},
+ asm:{has:{},err:0},
+ flow:{order:[],ran:false,q:{},err:0},
+ tech:{i:0,solved:0,err:0,seq:[0,1,2,3].sort(()=>Math.random()-.5),seen:{},booted:false,answered:false}});
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem("vcl1"));if(v&&v.tech)S=v}catch(e){}
+const save=()=>{try{localStorage.setItem("vcl1",JSON.stringify(S))}catch(e){}};
+let sel=null,note=null,labels=false,busy=false,justPut=null,epoch=0;
+
+let ac;
+function beep(ok,win){
+ if(!S.sound)return;
+ try{ac=ac||new AudioContext();ac.resume();
+  (win?[523,659,784,1047]:ok?[660,880]:[220,160]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.1;o.type=ok?"sine":"square";o.frequency.value=f;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.15)});
+ }catch(e){}
+}
+const say=(t,k)=>note={t,k};
+const msg=d=>`<div class="msg ${note?note.k:""}" role="status">${note?note.t:d}</div>`;
+function flash(id,ok){const g=$(`[data-slot="${id}"]`);if(!g)return;g.classList.add(ok?"flash-ok":"flash-bad");if(!ok){const s=$(".stage");s&&s.classList.add("shake")}}
+
+/* ---------- penilaian ---------- */
+function stats(){
+ const idOk=IDS.reduce((a,i)=>a+(S.id.cat[i]?1:0)+(S.id.done[i]?1:0),0);
+ const asOk=Object.keys(S.asm.has).length;
+ const flOk=S.flow.order.length+Object.keys(S.flow.q).length;
+ return [["id","Identifikasi komponen",idOk,16,S.id.err],["asm","Perakitan komputer",asOk,9,S.asm.err],["flow","Alur kerja komputer",flOk,7,S.flow.err],["tech","Tantangan teknisi",S.tech.solved,4,S.tech.err]]
+ .map(([k,n,ok,t,err])=>({k,n,ok,t,err,score:Math.round(100*ok/(t+err)),st:ok===t?"Selesai":ok||err?"Sedang dikerjakan":"Belum dikerjakan"}));
+}
+const final=s=>Math.round(s.reduce((a,x)=>a+x.score,0)/4);
+
+/* ---------- tampilan ---------- */
+const TABS=[["id","Identifikasi"],["asm","Rakit PC"],["flow","Cara Kerja"],["tech","Teknisi"],["score","Nilai"]];
+function render(){
+ const st=stats(),tot=Math.round(100*st.reduce((a,x)=>a+x.ok,0)/36);
+ $("#nav").innerHTML=TABS.map(([k,n])=>{const x=st.find(s=>s.k===k);return`<button data-view="${k}" ${S.view===k?'aria-current="page"':""}>${n}<small>${x?x.ok+"/"+x.t:"skor "+final(st)}</small></button>`}).join("");
+ $("#pbar").style.width=tot+"%";$("#ptxt").textContent=tot+"%";
+ $("#snd").textContent=S.sound?"🔊 Suara aktif":"🔇 Suara mati";
+ const old=$(".tray"),sx=old?old.scrollLeft:0;
+ $("#main").innerHTML=V[S.view]();
+ const t=$(".tray");if(t)t.scrollLeft=sx;
+ justPut=null;save();
+}
+const tray=(ids,state)=>`<div class="tray">${ids.map(i=>{const [cls,txt]=state(i);return`<button class="part ${cls}" data-part="${i}" aria-pressed="${sel===i}">${icon(i)}<b>${P[i].n}</b><span class="st">${txt}</span></button>`}).join("")}</div>`;
+
+const V={
+id(){
+ const c=sel&&P[sel];let side;
+ if(!c)side=`<h3>Meja periksa</h3><p class="mute">Pilih satu komponen dari rak untuk memeriksanya.</p>`;
+ else{
+  const cat=S.id.cat[sel],loc=S.id.done[sel];
+  side=`<div class="focus">${icon(sel)}</div><h2>${c.n}</h2><p>${c.f}</p>
+  <h3>1. Apa kategorinya?</h3>${cat?`<div class="msg ok">✔ ${c.c}</div>`:`<div class="row">${CATS.map(x=>`<button data-cat="${x}">${x}</button>`).join("")}</div>`}
+  <h3>2. Di mana lokasinya?</h3><div class="msg ${loc?"ok":cat?"warn":""}">${loc?"✔ Lokasi sudah tepat":cat?"Ketuk tempat komponen ini pada unit komputer.":"Jawab kategori dulu."}</div>`;
+ }
+ return`<div class="bench"><section class="box"><h3>Rak komponen</h3>${tray(IDS,i=>S.id.done[i]?["done","✔ dikenali"]:S.id.cat[i]?["","cari lokasi"]:["","belum"])}</section>
+ <section class="box stage">${msg("Komputer ini masih kosong. Kenali tiap komponen dan temukan tempatnya.")}${caseSVG({hideNames:true,has:Object.fromEntries(Object.keys(S.id.done).map(i=>[i,true])),fresh:justPut})}</section>
+ <section class="box">${side}<button data-reset="id">Ulangi stasiun ini</button></section></div>`;
+},
+asm(){
+ const h=S.asm.has,n=Object.keys(h).length,all=n===9;
+ return`${all?`<div class="win"><h2>SELAMAT! ANDA BERHASIL MERAKIT KOMPUTER.</h2><p class="mute">Kesalahan pemasangan: ${S.asm.err}. Lampu daya menyala dan kipas berputar.</p><button class="primary" data-view="flow">Lanjut: jalankan komputer</button></div><br>`:""}
+ <div class="bench"><section class="box"><h3>Komponen</h3>${tray(Object.keys(ASM),i=>h[i]?["done","✔ terpasang"]:["","belum"])}</section>
+ <section class="box stage"><div class="row"><b class="mono">${Math.round(n/9*100)}%</b><div class="bar"><i style="width:${n/9*100}%"></i></div></div>${msg("Seret komponen ke tempatnya, atau ketuk komponen lalu ketuk slotnya.")}${caseSVG({has:h,labels,fresh:justPut,power:all})}</section>
+ <section class="box"><h3>Status perakitan</h3><div class="mono mute">${Object.keys(ASM).map(i=>`${h[i]?"✅":"⬜"} ${P[i].n}`).join("<br>")}</div><p class="mute">Posisi salah: <b class="mono">${S.asm.err}</b></p><button id="lbl">${labels?"Sembunyikan":"Tampilkan"} label slot</button><button data-reset="asm">Bongkar dan rakit ulang</button></section></div>`;
+},
+flow(){
+ const f=S.flow,keys=[["input","Keyboard"],["process","CPU"],["output","Monitor"],["storage","SSD"]];
+ const art={input:`<svg viewBox="0 0 120 80"><rect x="4" y="18" width="112" height="46" rx="6" fill="#303a58" stroke="#8fa4d6"/>${rep(24,i=>`<rect x="${10+(i%8)*13}" y="${24+Math.floor(i/8)*12}" width="10" height="9" rx="2" fill="#dfe6f7"/>`)}</svg>`,
+  process:`<svg viewBox="165 105 120 120">${ART.cpu[1]}</svg>`,
+  output:`<svg viewBox="0 0 120 80"><rect x="14" y="2" width="92" height="60" rx="5" fill="#05080f" stroke="#8fa4d6" stroke-width="3"/><path d="M50 64h20l5 12H45z" fill="#8fa4d6"/></svg>`,
+  storage:`<svg viewBox="145 268 200 58">${ART.ssd[1]}</svg>`};
+ const Q=[["cpu","Bagian mana yang mengubah huruf menjadi huruf kapital?",["Keyboard","CPU","Monitor"],1,"Pengolahan data dilakukan CPU."],
+  ["off","Komputer dimatikan. Hasil yang masih tersimpan ada di…",["SSD","RAM","Layar monitor"],0,"SSD menyimpan data secara permanen, RAM dan tampilan monitor tidak."],
+  ["out","Monitor termasuk perangkat…",["Input","Proses","Output"],2,"Monitor menampilkan hasil olahan, jadi termasuk output."]];
+ const names=["Keyboard","CPU","Monitor","SSD"];
+ return`<div class="box"><h2>1. Susun alurnya</h2><p class="mute">Ketuk perangkat sesuai urutan data: input, proses, output, lalu penyimpanan.</p>
+ <div class="row">${["SSD","Monitor","Keyboard","CPU"].map(n=>{const k=f.order.indexOf(n);return`<button data-ord="${n}" class="${k>=0?"good":""}" ${k>=0?"disabled":""}>${k>=0?k+1+". ":""}${n}</button>`}).join("")}</div>${msg("Susun alurnya, lalu jalankan simulasi.")}</div><br>
+ <div class="box"><h2>2. Jalankan komputer</h2><div class="row"><label for="txt">Ketik sesuatu</label><input id="txt" maxlength="10" value="halo" autocomplete="off"><button class="primary" id="run">▶ JALANKAN SIMULASI</button><button data-reset="flow">Ulangi stasiun ini</button></div>
+ <div class="flow">${keys.map(([k,n])=>`<div class="node" id="n-${k}"><span class="tag">${k.toUpperCase()}</span>${art[k]}<b>${n}</b><div class="screen" id="s-${k}">menunggu…</div></div>`).join("")}</div></div><br>
+ <div class="box"><h2>3. Cek pemahaman</h2>${f.ran?Q.map(([id,q,o,a,why])=>`<div class="opts"><b>${q}</b><div class="row">${o.map((x,i)=>`<button data-q="${id}" data-ok="${i===a?1:0}" data-why="${why}" class="${f.q[id]&&i===a?"good":""}" ${f.q[id]?"disabled":""}>${x}</button>`).join("")}</div>${f.q[id]?`<p class="mute">✔ ${why}</p>`:""}</div>`).join(""):`<p class="mute">Pertanyaan terbuka setelah simulasi dijalankan.</p>`}</div>`;
+},
+tech(){
+ const t=S.tech;
+ if(t.i>=4)return`<div class="win"><h2>Semua 4 kasus selesai</h2><p>Kesalahan diagnosis: ${t.err}</p><div class="row" style="justify-content:center"><button class="primary" data-view="score">Lihat nilai</button><button data-reset="tech">Main lagi</button></div></div>`;
+ const k=t.seq[t.i],c=CASES[k],full={cpu:1,hs:1,fan:1,ram:1,ssd:1,vga:1,psu:1,atx:1,cpu8:1};
+ const has={...full};if(k===2&&!t.answered){delete has.cpu;if(t.seen.cpu){delete has.hs;delete has.fan}}
+ if(t.seen.cpu&&k!==2){delete has.hs;delete has.fan}
+ if(t.answered){has.hs=has.fan=1}
+ const on=t.answered;
+ return`<div class="bench"><section class="box"><h3>Alat periksa</h3><p class="mute">Kasus ${t.i+1} dari 4</p>
+ ${[["power","⏻ Tekan tombol power"],["cable","🔌 Periksa kabel power"],["ram","🔍 Periksa RAM"],["cpu","🔧 Angkat pendingin, cek CPU"]].map(([a,l])=>`<button data-look="${a}" class="${t.seen[a]?"good":""}" ${on?"disabled":""}>${l}</button>`).join("")}</section>
+ <section class="box stage"><div class="msg warn">Komputer tidak dapat menyala. Anda bertugas sebagai teknisi untuk menemukan penyebab masalah.</div>${msg("Periksa dulu, baru pilih tindakan.")}
+ ${caseSVG({has,loose:k===0&&t.seen.ram&&!on,unplugged:k===1&&t.seen.cable&&!on,power:on||t.booted})}</section>
+ <section class="box"><h3>Tindakan perbaikan</h3><div class="opts">${CASES.map((x,i)=>`<button data-fix="${i}" ${on?"disabled":""} class="${on&&i===k?"good":""}">${x.fix}</button>`).join("")}</div>
+ ${on?`<div class="msg ok"><b>${c.title}</b><br>${c.why}</div><button class="primary" id="next">${t.solved>=3?"Selesaikan":"Kasus berikutnya"}</button>`:""}
+ <button data-reset="tech">Ulangi stasiun ini</button></section></div>`;
+},
+score(){
+ const s=stats(),f=final(s),done=s.every(x=>x.st==="Selesai");
+ return`<div class="box"><h2>Hasil praktikum</h2><div class="row"><label for="nm">Nama siswa</label><input id="nm" value="${S.name.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}" placeholder="Tulis namamu"></div>
+ <div class="row"><span class="score">${f}</span><span>Skor akhir<br><b>${done?"Praktikum selesai":"Praktikum belum selesai"}</b></span></div>
+ <div class="scroll"><table><thead><tr><th>Aktivitas</th><th>Benar</th><th>Salah</th><th>Skor</th><th>Status</th></tr></thead><tbody>${s.map(x=>`<tr><td><button data-view="${x.k}">${x.n}</button></td><td>${x.ok}/${x.t}</td><td>${x.err}</td><td>${x.score}</td><td>${x.st}</td></tr>`).join("")}</tbody></table></div>
+ <p class="mute">Skor tiap aktivitas = benar ÷ (jumlah tugas + kesalahan) × 100. Skor akhir adalah rata-rata keempatnya.</p>
+ <div class="row"><button class="primary" id="copy">Salin hasil untuk guru</button></div><div class="msg" id="out" hidden style="white-space:pre-wrap"></div></div>`;
+}
+};
+
+const CASES=[
+ {title:"RAM tidak terpasang dengan benar",fix:"Pasang ulang RAM sampai terkunci",why:"RAM yang miring tidak terbaca. Kipas berputar, tetapi komputer berbunyi beep dan layar tetap gelap. Setelah ditekan sampai pengunci berbunyi klik, komputer menyala.",
+  look:{power:"Kipas berputar, terdengar bunyi beep berulang, layar gelap.",cable:"Kabel power tersambung ke stopkontak.",ram:"Satu ujung RAM terangkat dan penguncinya terbuka.",cpu:"Processor ada di socket."}},
+ {title:"Kabel power belum terhubung",fix:"Hubungkan kabel power ke stopkontak",why:"Tanpa listrik dari stopkontak, power supply tidak dapat memberi daya. Komputer mati total: tidak ada kipas, lampu, maupun bunyi.",
+  look:{power:"Tidak terjadi apa-apa. Tidak ada kipas, lampu, atau bunyi.",cable:"Steker tergeletak, tidak tercolok di stopkontak.",ram:"RAM terpasang rapat dan terkunci.",cpu:"Processor ada di socket."}},
+ {title:"Processor belum terpasang",fix:"Pasang processor ke socket",why:"Tanpa processor tidak ada yang menjalankan instruksi awal. Daya bisa masuk dan kipas berputar, tetapi tidak ada tampilan.",
+  look:{power:"Lampu menyala dan kipas berputar, tetapi layar tetap gelap tanpa bunyi.",cable:"Kabel power tersambung ke stopkontak.",ram:"RAM terpasang rapat dan terkunci.",cpu:"Socket kosong! Tidak ada processor di bawah pendingin."}},
+ {title:"Komponen sudah terpasang dengan benar",fix:"Tidak perlu perbaikan, komputer normal",why:"Semua pemeriksaan normal dan komputer berhasil boot. Teknisi yang baik tidak membongkar ulang komponen yang tidak bermasalah.",
+  look:{power:"Komputer menyala dan masuk ke sistem operasi. Keluhan tidak muncul lagi.",cable:"Kabel power tersambung ke stopkontak.",ram:"RAM terpasang rapat dan terkunci.",cpu:"Processor ada di socket dengan posisi benar."}}
+];
+
+/* ---------- aksi ---------- */
+function toSlot(id,slot){
+ if(!id){say("Pilih komponen dulu dari rak.","warn");return render()}
+ if(S.view==="id"){
+  if(!S.id.cat[id]){say("Tentukan kategorinya dulu.","warn");return render()}
+  if(S.id.done[id])return;
+  const ok=P[id].loc.includes(slot);
+  if(ok){S.id.done[id]=true;justPut=id;say(`Benar! Itu tempat ${P[id].n}.`,"ok")}else{S.id.err++;say(`Salah. Itu ${SLOTNAME[slot]}, bukan tempat ${P[id].n}.`,"no")}
+  beep(ok);render();flash(slot,ok);
+ }else if(S.view==="asm"){
+  const h=S.asm.has;if(h[id])return;
+  let ok=false;
+  if(ASM[id]!==slot){S.asm.err++;say(`Posisi pemasangan salah: ${P[id].n} tidak dipasang di ${SLOTNAME[slot]}.`,"no")}
+  else{const miss=(NEED[id]||[]).filter(x=>!h[x]);
+   if(miss.length){S.asm.err++;say(`Belum bisa. Pasang ${miss.map(x=>P[x].n).join(" dan ")} lebih dulu.`,"no")}
+   else{ok=true;h[id]=true;justPut=id;sel=null;say(`${P[id].n} berhasil dipasang.`,"ok")}}
+  beep(ok,ok&&Object.keys(h).length===9);render();flash(slot,ok);
+  if(ok&&Object.keys(h).length===9)$(".win").scrollIntoView({behavior:"smooth",block:"center"});
+ }
+}
+
+async function run(){
+ if(busy)return;
+ const raw=$("#txt").value.trim();
+ if(!raw){say("Ketik dulu sebuah kata sebagai input.","warn");const m=$(".box .msg");m.className="msg warn";m.textContent=note.t;return}
+ busy=true;const my=epoch,btn=$("#run");btn.disabled=true;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms)),alive=()=>my===epoch;
+ const up=raw.toUpperCase();
+ ["input","process","output","storage"].forEach(k=>$("#s-"+k).textContent="menunggu…");
+ const node=(k,t)=>{document.querySelectorAll(".node").forEach(n=>n.classList.remove("on"));$("#n-"+k).classList.add("on");$("#n-"+k).scrollIntoView({behavior:"smooth",block:"nearest"});$("#s-"+k).textContent=t};
+ async function send(a,b,text){
+  const p=document.createElement("div");p.className="packet";p.textContent=text;document.body.append(p);
+  for(let i=0;i<=40&&alive();i++){const r=$("#n-"+a).getBoundingClientRect(),q=$("#n-"+b).getBoundingClientRect(),k=i/40;
+   p.style.left=r.x+r.width/2+(q.x+q.width/2-r.x-r.width/2)*k+"px";p.style.top=r.y+r.height/2+(q.y+q.height/2-r.y-r.height/2)*k+"px";await wait(28)}
+  p.remove();beep(true);
+ }
+ const steps=[
+  async()=>{node("input","");for(const ch of raw){if(!alive())return;$("#s-input").textContent+=ch;await wait(160)}await send("input","process",raw)},
+  async()=>{node("process","");for(let i=0;i<up.length;i++){if(!alive())return;$("#s-process").textContent=`${raw[i]||""} → ${up[i]} = ${up.charCodeAt(i).toString(2).padStart(8,"0")}`;await wait(450)}await send("process","output",up)},
+  async()=>{node("output",up);await wait(900);await send("process","storage","hasil.txt")},
+  async()=>{for(let i=20;i<=100&&alive();i+=20){node("storage",`menyimpan ${i}%`);await wait(220)}if(alive())$("#s-storage").textContent=`✔ hasil.txt tersimpan: ${up}`}
+ ];
+ for(const s of steps){if(!alive())break;await s()}
+ busy=false;
+ if(alive()){S.flow.ran=true;save();const keep=[...document.querySelectorAll(".screen")].map(e=>e.textContent),v=$("#txt").value;say("Simulasi selesai. Jawab pertanyaan di bawah.","ok");render();document.querySelectorAll(".screen").forEach((e,i)=>e.textContent=keep[i]);$("#txt").value=v}
+}
+
+function reset(k){
+ const err=S[k].err,f=fresh()[k];S[k]=f;S[k].err=err;sel=null;epoch++;busy=false;
+ say("Stasiun diulang. Catatan kesalahan tetap dihitung.","warn");render();
+}
+
+document.addEventListener("click",e=>{
+ if(suppress){suppress=false;return}
+ const slot=e.target.closest("[data-slot]");
+ if(slot&&(S.view==="id"||S.view==="asm"))return toSlot(sel,slot.dataset.slot);
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.view){S.view=d.view;sel=null;note=null;epoch++;busy=false;render()}
+ else if(d.part){sel=d.part;const c=S.view==="asm";
+  if(c)say(S.asm.has[sel]?`${P[sel].n} sudah terpasang.`:`${P[sel].n} dipilih. Ketuk tempat pemasangannya.`,"warn");else say(`Memeriksa ${P[sel].n}.`,"warn");
+  render();if(!c&&innerWidth<961)$(".focus").scrollIntoView({behavior:"smooth",block:"center"})}
+ else if(d.cat){const ok=P[sel].c===d.cat;
+  if(ok){S.id.cat[sel]=true;say("Kategori benar! Sekarang ketuk lokasinya pada unit komputer.","ok")}else{S.id.err++;say(`Salah, ${P[sel].n} bukan kategori ${d.cat}. Coba lagi.`,"no")}
+  beep(ok);render();if(innerWidth<961)$(".stage").scrollIntoView({behavior:"smooth"})}
+ else if(d.reset)reset(d.reset);
+ else if(d.ord){const ok=["Keyboard","CPU","Monitor","SSD"][S.flow.order.length]===d.ord;
+  if(ok){S.flow.order.push(d.ord);say(S.flow.order.length===4?"Urutan alur benar!":`${d.ord} benar. Lanjutkan.`,"ok")}else{S.flow.err++;say(`${d.ord} belum gilirannya. Pikirkan arah aliran datanya.`,"no")}
+  beep(ok);const v=$("#txt").value,keep=[...document.querySelectorAll(".screen")].map(x=>x.textContent);epoch++;busy=false;render();$("#txt").value=v;document.querySelectorAll(".screen").forEach((x,i)=>x.textContent=keep[i])}
+ else if(d.q){const ok=d.ok==="1";
+  if(ok){S.flow.q[d.q]=true;say("Jawaban benar. "+d.why,"ok");beep(true);epoch++;busy=false;render()}else{S.flow.err++;save();beep(false);b.classList.add("wrong","shake");b.disabled=true;b.textContent+=" ✘ salah"}}
+ else if(d.look){const t=S.tech,k=t.seq[t.i];t.seen[d.look]=true;if(d.look==="power")t.booted=k===2||k===3;say(CASES[k].look[d.look],"warn");beep(d.look!=="power"||k===3);render()}
+ else if(d.fix){const t=S.tech,k=t.seq[t.i];
+  if(!Object.keys(t.seen).length){say("Lakukan minimal satu pemeriksaan sebelum memperbaiki.","warn");return render()}
+  if(+d.fix===k){t.answered=true;t.solved++;say("Diagnosis tepat! Komputer menyala.","ok");beep(true,true)}
+  else{t.err++;say(`Belum tepat. "${CASES[+d.fix].fix}" tidak sesuai dengan hasil pemeriksaan pada kasus ini. Periksa lagi gejala dan kondisinya.`,"no");beep(false)}
+  render()}
+ else if(b.id==="next"){const t=S.tech;t.i++;t.seen={};t.booted=t.answered=false;note=null;render()}
+ else if(b.id==="run")run();
+ else if(b.id==="lbl"){labels=!labels;render()}
+ else if(b.id==="snd"){S.sound=!S.sound;b.textContent=S.sound?"🔊 Suara aktif":"🔇 Suara mati";save();beep(true)}
+ else if(b.id==="resetAll")$("#confirm").hidden=false;
+ else if(b.id==="no")$("#confirm").hidden=true;
+ else if(b.id==="yes"){const snd=S.sound;S=fresh();S.sound=snd;sel=note=null;labels=false;epoch++;busy=false;$("#confirm").hidden=true;render()}
+ else if(b.id==="copy"){const s=stats(),text=`VIRTUAL COMPUTER LAB\nNama: ${S.name||"-"}\n`+s.map(x=>`${x.n}: benar ${x.ok}/${x.t}, salah ${x.err}, skor ${x.score}, ${x.st}`).join("\n")+`\nSkor akhir: ${final(s)}`;
+  const o=$("#out");o.hidden=false;o.textContent=text;
+  const fail=()=>{const r=document.createRange();r.selectNodeContents(o);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent="Teks dipilih, salin manual"};
+  try{navigator.clipboard.writeText(text).then(()=>b.textContent="✔ Tersalin",fail)}catch(x){fail()}}
+});
+document.addEventListener("keydown",e=>{const g=e.target.closest&&e.target.closest("[data-slot]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toSlot(sel,g.dataset.slot)}});
+document.addEventListener("input",e=>{if(e.target.id==="nm"){S.name=e.target.value;save()}});
+
+/* ---------- seret dan lepas (mouse dan sentuh) ---------- */
+let drag=null,suppress=false;
+document.addEventListener("pointerdown",e=>{suppress=false;const b=e.target.closest("[data-part]");if(b&&S.view==="asm"&&!S.asm.has[b.dataset.part])drag={id:b.dataset.part,x:e.clientX,y:e.clientY,g:null}});
+document.addEventListener("pointermove",e=>{if(!drag)return;
+ if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;drag.g=document.createElement("div");drag.g.className="ghost";drag.g.innerHTML=icon(drag.id);document.body.append(drag.g)}
+ drag.g.style.left=e.clientX+"px";drag.g.style.top=e.clientY+"px";
+ if(e.clientY>innerHeight-60)scrollBy(0,10);else if(e.clientY<60)scrollBy(0,-10)});
+function endDrag(e,cancel){
+ if(!drag)return;const d=drag;drag=null;if(!d.g)return;d.g.remove();suppress=true;setTimeout(()=>suppress=false,60);
+ if(cancel)return;const el=document.elementFromPoint(e.clientX,e.clientY),s=el&&el.closest("[data-slot]");
+ sel=d.id;if(s)toSlot(d.id,s.dataset.slot);else{say("Lepaskan komponen di atas slot pada unit komputer.","warn");render()}
+}
+document.addEventListener("pointerup",e=>endDrag(e));
+document.addEventListener("pointercancel",e=>endDrag(e,true));
+render();
+})();
+</script>
+</body>
+</html>
